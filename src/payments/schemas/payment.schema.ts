@@ -5,26 +5,26 @@ export type PaymentDocument = Payment & Document;
 
 @Schema({ timestamps: true })
 export class Payment {
-  @Prop({ 
-    type: String, 
-    ref: 'Professional', 
-    required: true 
+  @Prop({
+    type: Types.ObjectId,
+    ref: 'Professional',
+    required: true,
   })
-  professionalId: string;
+  professionalId: Types.ObjectId;
 
-  @Prop({ 
-    type: String, 
-    ref: 'Appointment', 
-    required: true 
+  @Prop({
+    type: Types.ObjectId,
+    ref: 'Appointment',
+    required: true,
   })
-  appointmentId: string;
+  appointmentId: Types.ObjectId;
 
-  @Prop({ 
-    type: String, 
-    ref: 'User', 
-    required: true 
+  @Prop({
+    type: Types.ObjectId,
+    ref: 'User',
+    required: false,
   })
-  clientId: string;
+  clientId?: Types.ObjectId;
 
   @Prop()
   clientName: string;
@@ -32,41 +32,41 @@ export class Payment {
   @Prop()
   serviceName: string;
 
-  @Prop({ 
-    type: Number, 
-    required: true 
+  @Prop({
+    type: Number,
+    required: true,
   })
   amount: number;
 
-  @Prop({ 
-    type: Number, 
-    default: 0 
+  @Prop({
+    type: Number,
+    default: 0,
   })
   commission: number;
 
-  @Prop({ 
-    type: Number, 
-    required: true 
+  @Prop({
+    type: Number,
+    required: true,
   })
   netAmount: number;
 
-  @Prop({ 
+  @Prop({
     type: String,
     enum: ['cash', 'card', 'transfer', 'digital'],
-    default: 'cash'
+    default: 'cash',
   })
   paymentMethod: string;
 
-  @Prop({ 
+  @Prop({
     type: String,
     enum: ['pending', 'completed', 'failed', 'refunded'],
-    default: 'pending'
+    default: 'pending',
   })
   status: string;
 
-  @Prop({ 
-    type: Date, 
-    default: Date.now 
+  @Prop({
+    type: Date,
+    default: Date.now,
   })
   paymentDate: Date;
 
@@ -78,6 +78,12 @@ export class Payment {
 
   @Prop()
   notes: string;
+
+  @Prop()
+  mercadoPagoPreferenceId?: string;
+
+  @Prop()
+  mercadoPagoInitPoint?: string;
 }
 
 export const PaymentSchema = SchemaFactory.createForClass(Payment);

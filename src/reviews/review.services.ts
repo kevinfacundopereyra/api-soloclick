@@ -5,8 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { ObjectId } from 'mongodb';
+import { Model, Types } from 'mongoose';
 import { Review } from './review.schema';
 import { Professional } from '../professionals/schemas/professional.schema';
 
@@ -20,12 +19,14 @@ export class ReviewsService {
   ) {}
 
   private async updateProfessionalRating(professionalId: string) {
-    if (!ObjectId.isValid(professionalId)) {
-      this.logger.warn(`No se puede actualizar el rating, ID inválido: ${professionalId}`);
+    if (!Types.ObjectId.isValid(professionalId)) {
+      this.logger.warn(
+        `No se puede actualizar el rating, ID inválido: ${professionalId}`,
+      );
       return;
     }
 
-    const professionalObjectId = new ObjectId(professionalId);
+    const professionalObjectId = new Types.ObjectId(professionalId);
     const aggregation = await this.reviewModel
       .aggregate([
         { $match: { professionalId: professionalObjectId } },
@@ -59,16 +60,16 @@ export class ReviewsService {
 
     try {
       if (
-        !ObjectId.isValid(professionalId) ||
-        !ObjectId.isValid(userId)
+        !Types.ObjectId.isValid(professionalId) ||
+        !Types.ObjectId.isValid(userId)
       ) {
         throw new BadRequestException(
           'ID de profesional o usuario no tiene un formato válido.',
         );
       }
 
-      const professionalObjectId = new ObjectId(professionalId);
-      const userObjectId = new ObjectId(userId);
+      const professionalObjectId = new Types.ObjectId(professionalId);
+      const userObjectId = new Types.ObjectId(userId);
 
       const newReview = new this.reviewModel({
         professionalId: professionalObjectId,
@@ -99,19 +100,15 @@ export class ReviewsService {
     }
   }
 
-  // 🚨 FUNCIÓN CORREGIDA PARA OBTENER RESEÑAS
   async findByProfessionalId(professionalId: string): Promise<Review[]> {
     try {
-      // 1. Validamos la cadena ID antes de la conversión
-      if (!ObjectId.isValid(professionalId)) {
+      if (!Types.ObjectId.isValid(professionalId)) {
         this.logger.warn(`ID de profesional inválido: ${professionalId}`);
-        return []; // Devolvemos un array vacío si el ID no es válido
+        return [];
       }
 
-      // 2. CONVERTIMOS LA CADENA A OBJECTID
-      const professionalObjectId = new ObjectId(professionalId);
+      const professionalObjectId = new Types.ObjectId(professionalId);
 
-      // 3. BUSCAMOS usando el ObjectId
       const reviews = await this.reviewModel
         .find({ professionalId: professionalObjectId })
         .exec();
@@ -125,7 +122,6 @@ export class ReviewsService {
         'Error al buscar reseñas por ID de profesional:',
         error,
       );
-      // Devolvemos array vacío en lugar de lanzar una excepción para no romper el Promise.all en el frontend
       return [];
     }
   }

@@ -10,7 +10,8 @@ import {
   UseGuards,
   Request,
   HttpCode,
-  HttpStatus
+  HttpStatus,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ServicesService } from './services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
@@ -44,7 +45,7 @@ export class ServicesController {
   async update(
     @Param('id') id: string,
     @Request() req,
-    @Body() updateServiceDto: UpdateServiceDto
+    @Body() updateServiceDto: UpdateServiceDto,
   ) {
     return this.servicesService.update(id, req.user.sub, updateServiceDto);
   }
@@ -62,7 +63,7 @@ export class ServicesController {
   async updateStatus(
     @Param('id') id: string,
     @Request() req,
-    @Body('isActive') isActive: boolean
+    @Body('isActive') isActive: boolean,
   ) {
     return this.servicesService.updateStatus(id, req.user.sub, isActive);
   }
@@ -71,7 +72,9 @@ export class ServicesController {
 
   // GET /services/professional/:professionalId - Ver servicios de un profesional
   @Get('professional/:professionalId')
-  async getServicesByProfessional(@Param('professionalId') professionalId: string) {
+  async getServicesByProfessional(
+    @Param('professionalId') professionalId: string,
+  ) {
     return this.servicesService.getServicesByProfessional(professionalId);
   }
 
@@ -79,6 +82,16 @@ export class ServicesController {
   @Get('category/:category')
   async getServicesByCategory(@Param('category') category: string) {
     return this.servicesService.getServicesByCategory(category);
+  }
+
+  @Get('seed-all')
+  @UseGuards(JwtAuthGuard)
+  async seedAll(@Request() req) {
+    if (req.user.userType !== 'admin') {
+      throw new ForbiddenException('Only administrators can seed services');
+    }
+
+    return this.servicesService.seedAll();
   }
 
   // GET /services/:id - Ver servicio específico

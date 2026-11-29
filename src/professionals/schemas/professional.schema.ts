@@ -70,6 +70,40 @@ export class Professional extends Document {
   rating?: number;
 
   @Prop({
+    type: {
+      type: String,
+      enum: ['Point'],
+    },
+    coordinates: {
+      type: [Number],
+    },
+  })
+  location?: {
+    type: 'Point';
+    coordinates: [number, number];
+  };
+
+  @Prop({
+    type: [
+      {
+        cardNumber: String,
+        cardholderName: String,
+        expiryDate: String,
+        cvv: String,
+        savedAt: Date,
+      },
+    ],
+    default: [],
+  })
+  paymentMethods: Array<{
+    cardNumber: string;
+    cardholderName: string;
+    expiryDate: string;
+    cvv: string;
+    savedAt: Date;
+  }>;
+
+  @Prop({
     required: true,
     enum: ['local', 'home'],
     default: 'local',
@@ -172,3 +206,4 @@ export class Professional extends Document {
 }
 
 export const ProfessionalSchema = SchemaFactory.createForClass(Professional);
+ProfessionalSchema.index({ location: '2dsphere' });

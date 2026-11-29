@@ -4,8 +4,9 @@ import {
   IsObject,
   IsArray,
   ValidateNested,
+  IsBoolean,
 } from 'class-validator';
-import { LocationDto } from './create-professional.dto'; // Reutilizamos el DTO de ubicación
+import { GeoJsonPointDto, LocationDto } from './create-professional.dto';
 import { Type } from 'class-transformer';
 
 export class PaymentMethodDto {
@@ -48,11 +49,16 @@ export class UpdateProfileDto {
   @IsString({ each: true })
   images?: string[];
 
-  @IsOptional() // 👈 ¡Esta es la clave! Hace que el campo no sea obligatorio.
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GeoJsonPointDto)
+  location?: GeoJsonPointDto;
+
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => LocationDto)
-  locations?: LocationDto[]; // El '?' también indica que es opcional en TypeScript.
+  locations?: LocationDto[];
 
   @IsOptional()
   @IsArray()

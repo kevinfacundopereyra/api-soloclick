@@ -1,10 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document, Types } from 'mongoose';
+import { Document } from 'mongoose';
 
 @Schema({ timestamps: true })
 export class Service extends Document {
-  @Prop({ type: Types.ObjectId, ref: 'Professional', required: true })
-  professionalId: Types.ObjectId;
+  @Prop({ type: String, ref: 'Professional', required: true })
+  professionalId: string;
 
   @Prop({ required: true })
   name: string;

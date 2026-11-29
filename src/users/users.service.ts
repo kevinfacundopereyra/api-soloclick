@@ -51,7 +51,7 @@ export class UsersService {
     }
   }
 
-  async create(createUserDto: CreateUserDto): Promise<{ user: User; token: string }> {
+  async create(createUserDto: CreateUserDto): Promise<{ success: boolean; user: User; token: string }> {
     try {
       // Verificar si el email ya existe
       const existingUser = await this.findByEmail(createUserDto.email);
@@ -80,13 +80,21 @@ export class UsersService {
         { expiresIn: '1d' },
       );
 
-      return { user: savedUser, token };
+      return { success: true, user: savedUser, token };
     } catch (error: any) {
       if (error instanceof ConflictException) {
         throw error;
       }
       throw new BadRequestException('Error creating user: ' + error.message);
     }
+  }
+
+  async findById(id: string): Promise<User> {
+    const user = await this.userModel.findById(id).exec();
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+    return user;
   }
 
   async findByEmail(email: string): Promise<User | null> {

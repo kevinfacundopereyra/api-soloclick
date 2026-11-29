@@ -4,9 +4,12 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { ObjectId } from 'mongodb';
+import { Model, Types } from 'mongoose';
 import { Appointment } from '../appointments/schemas/appointment.schema';
+import {
+  JobRequest,
+  ProposalStatus,
+} from '../job-requests/schemas/job-request.schema';
 import { Payment, PaymentDocument } from './schemas/payment.schema';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { MercadoPagoService } from '../mercado-pago/mercado-pago.service';
@@ -14,8 +17,10 @@ import { MercadoPagoService } from '../mercado-pago/mercado-pago.service';
 @Injectable()
 export class PaymentsService {
   constructor(
-    @InjectModel('Appointment')
+    @InjectModel(Appointment.name)
     private readonly appointmentModel: Model<Appointment>,
+    @InjectModel(JobRequest.name)
+    private readonly jobRequestModel: Model<JobRequest>,
     @InjectModel(Payment.name)
     private readonly paymentModel: Model<PaymentDocument>,
     private readonly mercadoPagoService: MercadoPagoService,
@@ -25,6 +30,12 @@ export class PaymentsService {
   async createPayment(createPaymentDto: CreatePaymentDto): Promise<any> {
     // El DTO puede no tener 'title', así que lo manejamos como opcional.
     const { amount, appointmentId } = createPaymentDto;
+    const parsedServiceDate = new Date(
+      String(createPaymentDto.serviceDate ?? ''),
+    );
+    const serviceDate = Number.isNaN(parsedServiceDate.getTime())
+      ? new Date().toISOString()
+      : parsedServiceDate.toISOString();
 
     if (!amount || !appointmentId) {
       throw new BadRequestException(
@@ -32,36 +43,82 @@ export class PaymentsService {
       );
     }
 
-    // 1. Buscar la cita en la base de datos usando el ID proporcionado.
+    // 1. Buscar primero en turnos y luego en solicitudes de trabajo.
     const appointment = await this.appointmentModel.findById(appointmentId);
 
-    if (!appointment) {
+    const jobRequest = appointment
+      ? null
+      : await this.jobRequestModel.findById(appointmentId);
+
+    if (!appointment && !jobRequest) {
       throw new NotFoundException(
-        `No se encontró la cita con el ID: ${appointmentId}`,
+        `No se encontró una cita ni solicitud con el ID: ${appointmentId}`,
       );
     }
 
-    // 2. Construir el título a partir de los servicios de la cita encontrada.
-    const paymentTitle =
-      appointment.services && appointment.services.length > 0
-        ? appointment.services.join(', ')
-        : `Pago de Cita`;
+    let paymentTitle: string;
+    let paymentAmount: number;
+    let professionalId: Types.ObjectId | string | undefined;
+    let clientId: Types.ObjectId | string | undefined;
+    let clientName = createPaymentDto.clientName;
+    const paymentRecordId = new Types.ObjectId(appointmentId);
+
+    if (appointment) {
+      paymentTitle =
+        appointment.services && appointment.services.length > 0
+          ? appointment.services.join(', ')
+          : 'Pago de Cita';
+      paymentAmount = Number(appointment.totalPrice || amount);
+      professionalId = appointment.professional;
+      clientId = appointment.user || appointment.clientId;
+    } else {
+      const acceptedProposal =
+        jobRequest!.proposals.find(
+          (proposal) =>
+            jobRequest!.acceptedProposal &&
+            proposal._id?.toString() ===
+              jobRequest!.acceptedProposal.toString(),
+        ) ??
+        jobRequest!.proposals.find(
+          (proposal) => proposal.status === ProposalStatus.ACEPTADA,
+        );
+
+      paymentTitle = jobRequest!.title;
+      paymentAmount = Number(acceptedProposal?.price ?? amount);
+      professionalId =
+        acceptedProposal?.professionalId ?? createPaymentDto.professionalId;
+      clientId = jobRequest!.clientId;
+      clientName = jobRequest!.clientName ?? clientName;
+    }
 
     try {
       const preference = await this.mercadoPagoService.createPreference({
-        id: appointmentId, // Pasamos el ID de la cita como ID del item
+        id: appointmentId,
         title: paymentTitle,
-        price: Number(appointment.totalPrice), // Usar el precio de la cita para mayor seguridad
+        price: paymentAmount,
         quantity: 1,
+        external_reference: appointmentId,
       });
 
-      // Opcional: Guardar el pago en la base de datos
+      const commission = createPaymentDto.commission ?? 0;
+      const netAmount =
+        createPaymentDto.netAmount ?? paymentAmount - commission;
+
       const newPayment = new this.paymentModel({
-        ...createPaymentDto,
-        paymentId: preference.preferenceId,
-        paymentUrl: preference.initPoint,
+        professionalId,
+        appointmentId: paymentRecordId,
+        clientId,
+        clientName,
+        serviceName: createPaymentDto.serviceName || paymentTitle,
+        amount: paymentAmount,
+        commission,
+        netAmount,
+        paymentMethod: createPaymentDto.paymentMethod || 'digital',
         status: 'pending',
-        createdAt: new Date(),
+        paymentDate: new Date(),
+        serviceDate: new Date(serviceDate),
+        mercadoPagoPreferenceId: preference.preferenceId,
+        mercadoPagoInitPoint: preference.initPoint,
       });
       await newPayment.save();
 
@@ -71,9 +128,8 @@ export class PaymentsService {
         status: 'pending',
       };
     } catch (error) {
-      console.error('❌ Error creando preferencia Mercado Pago:', error);
-      // Re-lanzar un error de NestJS para que el controlador lo maneje adecuadamente
-      throw new NotFoundException(
+      console.error('Error creando preferencia Mercado Pago:', error);
+      throw new BadRequestException(
         'No se pudo crear la preferencia de pago con Mercado Pago.',
       );
     }
@@ -122,7 +178,7 @@ export class PaymentsService {
   // Obtener todos los pagos de un profesional
   async getPaymentsByProfessional(professionalId: string): Promise<Payment[]> {
     return await this.paymentModel
-      .find({ professionalId: new ObjectId(professionalId) })
+      .find({ professionalId: new Types.ObjectId(professionalId) })
       .populate('clientId', 'name email')
       .populate('appointmentId', 'date status')
       .sort({ paymentDate: -1 })
@@ -133,7 +189,7 @@ export class PaymentsService {
   async getPaymentStatsByProfessional(professionalId: string) {
     const payments = await this.paymentModel
       .find({
-        professionalId: new ObjectId(professionalId),
+        professionalId: new Types.ObjectId(professionalId),
         status: 'completed',
       })
       .exec();
@@ -163,7 +219,7 @@ export class PaymentsService {
   ): Promise<Payment[]> {
     return await this.paymentModel
       .find({
-        professionalId: new ObjectId(professionalId),
+        professionalId: new Types.ObjectId(professionalId),
         paymentMethod,
       })
       .populate('clientId', 'name email')
@@ -179,7 +235,7 @@ export class PaymentsService {
   ): Promise<Payment[]> {
     return await this.paymentModel
       .find({
-        professionalId: new ObjectId(professionalId),
+        professionalId: new Types.ObjectId(professionalId),
         status,
       })
       .populate('clientId', 'name email')
@@ -196,7 +252,7 @@ export class PaymentsService {
   ): Promise<Payment[]> {
     return await this.paymentModel
       .find({
-        professionalId: new ObjectId(professionalId),
+        professionalId: new Types.ObjectId(professionalId),
         paymentDate: {
           $gte: startDate,
           $lte: endDate,
@@ -211,16 +267,16 @@ export class PaymentsService {
   // Método principal para obtener pagos y estadísticas del profesional autenticado
   async getMyPayments(professionalId: string) {
     try {
-      if (!ObjectId.isValid(professionalId)) {
+      if (!Types.ObjectId.isValid(professionalId)) {
         throw new BadRequestException('El ID del profesional no es válido.');
       }
 
-      const professionalObjectId = new ObjectId(professionalId);
+      const professionalObjectId = new Types.ObjectId(professionalId);
 
       // 🚨 CORRECCIÓN CLAVE: Usamos .populate() para traer los datos del cliente.
       const allPayments = await this.paymentModel
         .find({
-          professionalId: professionalObjectId,
+          $or: [{ professionalId: professionalObjectId }, { professionalId }],
         })
         // Asumimos que 'clientId' es la referencia al modelo 'User'
         // y queremos traer el campo 'name'.

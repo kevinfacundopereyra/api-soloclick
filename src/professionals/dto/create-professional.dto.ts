@@ -15,6 +15,9 @@ import {
   MinLength,
   ValidateNested,
   IsEnum,
+  IsBoolean,
+  ArrayMinSize,
+  ArrayMaxSize,
 } from 'class-validator';
 
 export class LocationDto {
@@ -54,6 +57,18 @@ export class ServiceDto {
   @IsString()
   @IsNotEmpty()
   readonly category!: string;
+}
+
+export class GeoJsonPointDto {
+  @IsEnum(['Point'])
+  @IsOptional()
+  readonly type?: 'Point' = 'Point';
+
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(2)
+  @IsNumber({}, { each: true })
+  readonly coordinates!: [number, number];
 }
 
 export class CreateProfessionalDto {
@@ -111,9 +126,13 @@ export class CreateProfessionalDto {
   @IsUrl({}, { each: true })
   readonly images?: string[];
 
-  // AÑADE ESTA PROPIEDAD
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GeoJsonPointDto)
+  readonly location?: GeoJsonPointDto;
+
   @IsArray()
-  @ValidateNested({ each: true }) // Valida cada objeto dentro del array
+  @ValidateNested({ each: true })
   @Type(() => LocationDto)
   locations!: LocationDto[];
 

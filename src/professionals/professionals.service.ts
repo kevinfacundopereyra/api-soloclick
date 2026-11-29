@@ -31,9 +31,10 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Professional } from './schemas/professional.schema';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -41,13 +42,62 @@ import { ServicesService } from '../services/services.service';
 import { CreateServiceDto } from '../services/dto/create-service.dto';
 import * as jwt from 'jsonwebtoken';
 
+const buildGeoJsonPointFromLocations = (
+  locations?: Array<{ latitude: number; longitude: number }>,
+): { type: 'Point'; coordinates: [number, number] } | undefined => {
+  const primaryLocation = Array.isArray(locations) ? locations[0] : undefined;
+
+  if (
+    !primaryLocation ||
+    !Number.isFinite(primaryLocation.latitude) ||
+    !Number.isFinite(primaryLocation.longitude)
+  ) {
+    return undefined;
+  }
+
+  return {
+    type: 'Point',
+    coordinates: [
+      Number(primaryLocation.longitude),
+      Number(primaryLocation.latitude),
+    ],
+  };
+};
+
 @Injectable()
-export class ProfessionalsService {
+export class ProfessionalsService implements OnModuleInit {
   constructor(
     @InjectModel('Professional')
     private readonly professionalModel: Model<Professional>,
     private readonly servicesService: ServicesService,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    const nameCorrections: Array<[RegExp, string]> = [
+      [/^Mat(?:í|i|\?+)as Ledesma$/i, 'Matías Ledesma'],
+      [/^Nicol(?:á|a|\?+)s Cabrera$/i, 'Nicolás Cabrera'],
+      [/^Agust(?:í|i|\?+)n Moyano$/i, 'Agustín Moyano'],
+      [/^Tom(?:á|a|\?+)s Villalba$/i, 'Tomás Villalba'],
+      [/^Juli(?:á|a|\?+)n Lucero$/i, 'Julián Lucero'],
+    ];
+
+    await Promise.all([
+      this.professionalModel.updateMany(
+        { specialty: { $regex: /^Plomer\?+a$/i } },
+        { $set: { specialty: 'Plomería' } },
+      ),
+      this.professionalModel.updateMany(
+        { specialty: { $regex: /^Servicio T\?+cnico$/i } },
+        { $set: { specialty: 'Servicio Técnico' } },
+      ),
+      ...nameCorrections.map(([namePattern, correctedName]) =>
+        this.professionalModel.updateMany(
+          { name: { $regex: namePattern } },
+          { $set: { name: correctedName } },
+        ),
+      ),
+    ]);
+  }
 
   async findAll(): Promise<Professional[]> {
     return this.professionalModel.find().exec();
@@ -62,6 +112,9 @@ export class ProfessionalsService {
   }
 
   async findById(id: string): Promise<Professional> {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('ID de profesional inválido');
+    }
     const professional = await this.professionalModel.findById(id);
     if (!professional) {
       throw new NotFoundException('Professional not found');
@@ -73,7 +126,9 @@ export class ProfessionalsService {
   async findBySpecialty(specialty: string): Promise<Professional[]> {
     const professionals = await this.professionalModel.find({ specialty });
     if (!professionals || professionals.length === 0) {
-      throw new NotFoundException('No professionals found for the given specialty');
+      throw new NotFoundException(
+        'No professionals found for the given specialty',
+      );
     }
     return professionals;
   }
@@ -82,16 +137,26 @@ export class ProfessionalsService {
   async findByModality(modality: 'local' | 'home'): Promise<Professional[]> {
     const professionals = await this.professionalModel.find({ modality });
     if (!professionals || professionals.length === 0) {
-      throw new NotFoundException('No professionals found for the given modality');
+      throw new NotFoundException(
+        'No professionals found for the given modality',
+      );
     }
     return professionals;
   }
 
   // 15/10 Filtrar profesionales por especialidad y modalidad
-  async findBySpecialtyAndModality(specialty: string, modality: 'local' | 'home'): Promise<Professional[]> {
-    const professionals = await this.professionalModel.find({ specialty, modality });
+  async findBySpecialtyAndModality(
+    specialty: string,
+    modality: 'local' | 'home',
+  ): Promise<Professional[]> {
+    const professionals = await this.professionalModel.find({
+      specialty,
+      modality,
+    });
     if (!professionals || professionals.length === 0) {
-      throw new NotFoundException('No professionals found for the given specialty and modality');
+      throw new NotFoundException(
+        'No professionals found for the given specialty and modality',
+      );
     }
     return professionals;
   }
@@ -117,11 +182,22 @@ export class ProfessionalsService {
         appointmentDuration: createProfessionalDto.appointmentDuration || 60,
       };
 
+      const syncedLocation =
+        createProfessionalDto.location ??
+        buildGeoJsonPointFromLocations(createProfessionalDto.locations);
+
+      if (syncedLocation) {
+        professionalData.location = syncedLocation;
+      }
+
       const professional = new this.professionalModel(professionalData);
       const savedProfessional = await professional.save();
 
       // Crear servicios asociadas al profesional si se enviaron
-      if (createProfessionalDto.services && createProfessionalDto.services.length) {
+      if (
+        createProfessionalDto.services &&
+        createProfessionalDto.services.length
+      ) {
         const servicesToCreate = createProfessionalDto.services.map(
           (service): CreateServiceDto => ({
             name: service.name,
@@ -204,14 +280,17 @@ export class ProfessionalsService {
   }
 
   // Método para actualizar el perfil del profesional
-  async updateProfile(id: string, updateProfileDto: UpdateProfileDto): Promise<Professional> {
+  async updateProfile(
+    id: string,
+    updateProfileDto: UpdateProfileDto,
+  ): Promise<Professional> {
     try {
       console.log('📝 Iniciando updateProfile con ID:', id);
       console.log('📝 updateProfileDto:', updateProfileDto);
-      
+
       const updateSetData: any = {};
       const updatePushData: any = {};
-      
+
       // Actualizar campos directos del perfil
       if (updateProfileDto.description !== undefined) {
         updateSetData.description = updateProfileDto.description;
@@ -225,14 +304,34 @@ export class ProfessionalsService {
       if (updateProfileDto.images) {
         updateSetData.images = updateProfileDto.images;
       }
+      if (updateProfileDto.location) {
+        updateSetData.location = updateProfileDto.location;
+      }
+      if (Array.isArray(updateProfileDto.locations)) {
+        updateSetData.locations = updateProfileDto.locations;
+        const syncedLocation = buildGeoJsonPointFromLocations(
+          updateProfileDto.locations,
+        );
+        if (syncedLocation) {
+          updateSetData.location = syncedLocation;
+        }
+      }
 
       // Manejar métodos de pago
-      if (updateProfileDto.paymentMethods && updateProfileDto.paymentMethods.length > 0) {
-        console.log('💳 Agregando métodos de pago:', updateProfileDto.paymentMethods.length);
-        const paymentMethodsWithDate = updateProfileDto.paymentMethods.map(method => ({
-          ...method,
-          savedAt: new Date(),
-        }));
+      if (
+        updateProfileDto.paymentMethods &&
+        updateProfileDto.paymentMethods.length > 0
+      ) {
+        console.log(
+          '💳 Agregando métodos de pago:',
+          updateProfileDto.paymentMethods.length,
+        );
+        const paymentMethodsWithDate = updateProfileDto.paymentMethods.map(
+          (method) => ({
+            ...method,
+            savedAt: new Date(),
+          }),
+        );
         updatePushData.paymentMethods = { $each: paymentMethodsWithDate };
         console.log('💳 Métodos de pago a guardar:', paymentMethodsWithDate);
       }
@@ -254,12 +353,15 @@ export class ProfessionalsService {
         updateQuery.$push = updatePushData;
       }
 
-      console.log('🔄 Ejecutando update con query:', JSON.stringify(updateQuery, null, 2));
+      console.log(
+        '🔄 Ejecutando update con query:',
+        JSON.stringify(updateQuery, null, 2),
+      );
 
       const updated = await this.professionalModel.findByIdAndUpdate(
         id,
         updateQuery,
-        { new: true }
+        { new: true },
       );
 
       if (!updated) {
@@ -286,14 +388,14 @@ export class ProfessionalsService {
     try {
       // Aquí deberías implementar la lógica para subir archivos
       // Por ahora, simularemos que los archivos se suben y devolvemos URLs
-      const imageUrls = files.map(file => `/uploads/${file.filename}`);
+      const imageUrls = files.map((file) => `/uploads/${file.filename}`);
 
       const updated = await this.professionalModel.findByIdAndUpdate(
         id,
-        { 
-          $push: { images: { $each: imageUrls } }
+        {
+          $push: { images: { $each: imageUrls } },
         },
-        { new: true }
+        { new: true },
       );
 
       if (!updated) {
@@ -305,7 +407,10 @@ export class ProfessionalsService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      throw new BadRequestException('Error uploading images: ' + (error instanceof Error ? error.message : String(error)));
+      throw new BadRequestException(
+        'Error uploading images: ' +
+          (error instanceof Error ? error.message : String(error)),
+      );
     }
   }
 }

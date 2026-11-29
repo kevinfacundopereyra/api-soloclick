@@ -6,6 +6,8 @@ import {
   Param,
   Put,
   Delete,
+  Patch,
+  Query,
   UseGuards,
   Request,
   UseInterceptors,
@@ -13,12 +15,16 @@ import {
   HttpCode,
   HttpStatus,
   UnauthorizedException,
+  BadRequestException,
+  ForbiddenException,
+  ConflictException,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ProfessionalsService } from './professionals.service';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import * as jwt from 'jsonwebtoken';
 
 @Controller('professionals')
 export class ProfessionalsController {
@@ -50,73 +56,113 @@ export class ProfessionalsController {
     );
   }
 
+  @Get('profile')
+  @UseGuards(JwtAuthGuard)
+  async getProfile(@Request() req) {
+    return this.professionalsService.getProfile(req.user.sub);
+  }
+
+  @Put('profile')
+  @UseGuards(JwtAuthGuard)
+  async updateProfile(
+    @Request() req,
+    @Body() updateProfileDto: UpdateProfileDto,
+  ) {
+    return this.professionalsService.updateProfile(
+      req.user.sub,
+      updateProfileDto,
+    );
+  }
+
+  @Post('upload-images')
+  @UseGuards(JwtAuthGuard)
+  @UseInterceptors(FilesInterceptor('images', 5))
+  async uploadImages(@Request() req, @UploadedFiles() files) {
+    return this.professionalsService.uploadProfileImages(req.user.sub, files);
+  }
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  async login(@Body() loginDto: { email: string; password: string }) {
+    const professional = await this.professionalsService.findByEmail(
+      loginDto.email,
+    );
+
+    if (!professional || professional.password !== loginDto.password) {
+      throw new UnauthorizedException('Credenciales inválidas');
+    }
+
+    const token = jwt.sign(
+      {
+        sub: professional._id,
+        name: professional.name,
+        userType: professional.userType,
+        email: professional.email,
+      },
+      process.env.JWT_SECRET || 'default_secret',
+      { expiresIn: '1d' },
+    );
+
+    return {
+      success: true,
+      user: professional,
+      token,
+    };
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.professionalsService.findById(id);
   }
 
   @Post()
+  @HttpCode(HttpStatus.CREATED)
   async create(@Body() createProfessionalDto: CreateProfessionalDto) {
-    try {
-      // Validar que todos los campos requeridos estén presentes
-      const requiredFields = [
-        'name',
-        'email',
-        'password',
-        'phone',
-        'city',
-        'specialty',
-        'locations',
-      ];
-      const missingFields = requiredFields.filter(
-        (field) => !createProfessionalDto[field],
+    const requiredFields = [
+      'name',
+      'email',
+      'password',
+      'phone',
+      'city',
+      'specialty',
+      'locations',
+    ];
+    const missingFields = requiredFields.filter(
+      (field) => !createProfessionalDto[field],
+    );
+
+    if (missingFields.length > 0) {
+      throw new BadRequestException(
+        `Faltan campos requeridos: ${missingFields.join(', ')}`,
       );
-
-      if (missingFields.length > 0) {
-        return {
-          success: false,
-          message: `Faltan campos requeridos: ${missingFields.join(', ')}`,
-        };
-      }
-
-      // Verificar si el email ya existe
-      const existingProfessional = await this.professionalsService.findByEmail(
-        createProfessionalDto.email,
-      );
-      if (existingProfessional) {
-        return {
-          success: false,
-          message: 'El email ya está registrado',
-        };
-      }
-
-      const result = await this.professionalsService.create(
-        createProfessionalDto,
-      );
-      const professional = result.professional; // Extraer el professional del resultado
-
-      return {
-        success: true,
-        message: 'Profesional registrado exitosamente',
-        professional: {
-          id: result.professional._id,
-          name: result.professional.name,
-          email: result.professional.email,
-          phone: result.professional.phone,
-          city: result.professional.city,
-          specialty: result.professional.specialty,
-          userType: result.professional.userType,
-          locations: result.professional.locations,
-        },
-        token: result.token,
-      };
-    } catch (error) {
-      console.error('Error al crear profesional:', error);
-      return {
-        success: false,
-        message: error.message || 'Error interno del servidor',
-      };
     }
+
+    const existingProfessional = await this.professionalsService.findByEmail(
+      createProfessionalDto.email,
+    );
+    if (existingProfessional) {
+      throw new ConflictException('El email ya está registrado');
+    }
+
+    const result = await this.professionalsService.create(
+      createProfessionalDto,
+    );
+
+    return {
+      success: true,
+      message: 'Profesional registrado exitosamente',
+      professional: {
+        id: result.professional._id,
+        name: result.professional.name,
+        email: result.professional.email,
+        phone: result.professional.phone,
+        city: result.professional.city,
+        specialty: result.professional.specialty,
+        userType: result.professional.userType,
+        locations: result.professional.locations,
+      },
+      token: result.token,
+    };
   }
 
   @Put(':id')
@@ -130,75 +176,5 @@ export class ProfessionalsController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.professionalsService.remove(id);
-  }
-
-  // GET /professionals/profile - Obtener perfil del profesional logueado
-  @Get('profile')
-  @UseGuards(JwtAuthGuard)
-  async getProfile(@Request() req) {
-    return this.professionalsService.getProfile(req.user.sub);
-  }
-
-  // PUT /professionals/profile - Completar/actualizar perfil
-  @Put('profile')
-  @UseGuards(JwtAuthGuard)
-  async updateProfile(
-    @Request() req,
-    @Body() updateProfileDto: UpdateProfileDto,
-  ) {
-    console.log('👤 PUT /professionals/profile');
-    console.log('👤 Usuario autenticado ID:', req.user?.sub);
-    console.log('👤 DTO recibido:', updateProfileDto);
-    
-    try {
-      const result = await this.professionalsService.updateProfile(
-        req.user.sub,
-        updateProfileDto,
-      );
-      console.log('✅ Profile actualizado exitosamente');
-      return result;
-    } catch (error) {
-      console.error('❌ Error en updateProfile controller:', error);
-      throw error;
-    }
-  }
-
-  // POST /professionals/upload-images - Subir imágenes
-  @Post('upload-images')
-  @UseGuards(JwtAuthGuard)
-  @UseInterceptors(FilesInterceptor('images', 5))
-  async uploadImages(@Request() req, @UploadedFiles() files) {
-    return this.professionalsService.uploadProfileImages(req.user.sub, files);
-  }
-
-  // POST /professionals/login - Login específico para profesionales
-  @Post('login')
-  @HttpCode(HttpStatus.OK)
-  async login(@Body() loginDto: { email: string; password: string }) {
-    const professional = await this.professionalsService.findByEmail(
-      loginDto.email,
-    );
-
-    if (!professional || professional.password !== loginDto.password) {
-      throw new UnauthorizedException('Credenciales inválidas');
-    }
-
-    // Generar token JWT
-    const jwt = require('jsonwebtoken');
-    const token = jwt.sign(
-      {
-        sub: professional._id,
-        name: professional.name,
-        userType: professional.userType,
-        email: professional.email,
-      },
-      process.env.JWT_SECRET || 'default_secret',
-      { expiresIn: '1d' },
-    );
-
-    return {
-      user: professional,
-      token,
-    };
   }
 }

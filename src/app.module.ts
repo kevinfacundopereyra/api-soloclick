@@ -25,19 +25,31 @@ import { UsersModule } from './users/users.module';
 import { PaymentsModule } from './payments/payments.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { AuthModule } from './auth/auth.module';
+import { ServicesModule } from './services/services.module';
+import { JobRequestsModule } from './job-requests/job-requests.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
-    MongooseModule.forRoot(process.env.MONGO_URI as string),
+    ConfigModule.forRoot({ isGlobal: true }),
+    MongooseModule.forRootAsync({
+      useFactory: () => {
+        const uri = process.env.MONGO_URI;
+        if (!uri) {
+          throw new Error('MONGO_URI no está definida en el archivo .env');
+        }
+        return { uri };
+      },
+    }),
     ProfessionalsModule,
+    ServicesModule,
     AuthModule,
     AppointmentsModule,
     UsersModule,
     PaymentsModule,
     ReviewsModule,
+    JobRequestsModule,
   ],
-  controllers: [AppController], // 👈 tiene que estar aquí
+  controllers: [AppController],
   providers: [AppService],
 })
 export class AppModule {}

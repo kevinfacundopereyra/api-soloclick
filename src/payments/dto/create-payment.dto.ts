@@ -4,19 +4,20 @@ import {
   IsOptional,
   IsEnum,
   IsDateString,
-  IsMongoId,
   IsArray,
 } from 'class-validator';
 
 export class CreatePaymentDto {
+  @IsOptional()
   @IsString()
-  professionalId: string;
+  professionalId?: string;
 
   @IsString()
   appointmentId: string;
 
+  @IsOptional()
   @IsString()
-  clientId: string;
+  clientId?: string;
 
   @IsOptional()
   @IsString()
@@ -26,9 +27,9 @@ export class CreatePaymentDto {
   @IsString()
   serviceName?: string;
 
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  // Cambiamos de serviceName a services para que coincida con el payload
   services?: string[];
 
   @IsNumber()
@@ -38,8 +39,9 @@ export class CreatePaymentDto {
   @IsNumber()
   commission?: number;
 
+  @IsOptional()
   @IsNumber()
-  netAmount: number;
+  netAmount?: number;
 
   @IsOptional()
   @IsEnum(['cash', 'card', 'transfer', 'digital'])
@@ -54,8 +56,7 @@ export class CreatePaymentDto {
   paymentDate?: Date;
 
   @IsOptional()
-  @IsDateString()
-  serviceDate?: Date;
+  serviceDate?: string | Date;
 
   @IsOptional()
   @IsString()

@@ -4,18 +4,20 @@ import { Appointment, AppointmentSchema } from './schemas/appointment.schema';
 import { AppointmentService } from './appointments.service';
 import { AppointmentsController } from './appointments.controller';
 import { Professional, ProfessionalSchema } from '../professionals/schemas/professional.schema';
-import { NotificationsService } from '../notifications/notifications.service';
 import { User, UserSchema } from '../users/schemas/user.schema';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
+    NotificationsModule,
     MongooseModule.forFeature([
-      { name: 'Appointment', schema: AppointmentSchema },
-      { name: 'Professional', schema: ProfessionalSchema },
-      { name: 'User', schema: UserSchema }, // <--- Agrega el esquema de User
+      { name: Appointment.name, schema: AppointmentSchema },
+      { name: Professional.name, schema: ProfessionalSchema },
+      { name: User.name, schema: UserSchema },
     ]),
   ],
-  providers: [AppointmentService, NotificationsService],
+  providers: [AppointmentService],
   controllers: [AppointmentsController],
+  exports: [AppointmentService],
 })
 export class AppointmentsModule {}

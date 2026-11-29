@@ -4,26 +4,34 @@ import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { MercadoPagoModule } from '../mercado-pago/mercado-pago.module';
 import { Payment, PaymentSchema } from './schemas/payment.schema';
-import { AppointmentSchema } from '../appointments/schemas/appointment.schema';
-import { AppointmentService } from '../appointments/appointments.service';
+import {
+  Appointment,
+  AppointmentSchema,
+} from '../appointments/schemas/appointment.schema';
+import {
+  JobRequest,
+  JobRequestSchema,
+} from '../job-requests/schemas/job-request.schema';
 import {
   Professional,
   ProfessionalSchema,
 } from '../professionals/schemas/professional.schema';
 import { User, UserSchema } from '../users/schemas/user.schema';
-import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
-    MercadoPagoModule, // <-- Importa el módulo aquí
+    MercadoPagoModule,
+    NotificationsModule,
     MongooseModule.forFeature([
       { name: Payment.name, schema: PaymentSchema },
-      { name: 'Appointment', schema: AppointmentSchema },
-      { name: 'Professional', schema: ProfessionalSchema },
-      { name: 'User', schema: UserSchema },
+      { name: Appointment.name, schema: AppointmentSchema },
+      { name: JobRequest.name, schema: JobRequestSchema },
+      { name: Professional.name, schema: ProfessionalSchema },
+      { name: User.name, schema: UserSchema },
     ]),
   ],
   controllers: [PaymentsController],
-  providers: [PaymentsService, AppointmentService, NotificationsService],
+  providers: [PaymentsService],
 })
 export class PaymentsModule {}

@@ -14,12 +14,12 @@ import { User } from '../users/schemas/user.schema'; // Si tienes modelo de usua
 @Injectable()
 export class AppointmentService {
   constructor(
-    @InjectModel('Appointment')
+    @InjectModel(Appointment.name)
     private readonly appointmentModel: Model<Appointment>,
-    @InjectModel('Professional')
+    @InjectModel(Professional.name)
     private readonly professionalModel: Model<Professional>,
-    @InjectModel('User')
-    private readonly userModel: Model<User>, // Si tienes modelo de usuario
+    @InjectModel(User.name)
+    private readonly userModel: Model<User>,
     private readonly notificationsService: NotificationsService,
   ) {}
 
@@ -60,6 +60,10 @@ export class AppointmentService {
 
     // Verificar si hay superposición de citas en la misma fecha
     const appointmentDate = new Date(createAppointmentDto.date);
+    const startOfDay = new Date(appointmentDate);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(appointmentDate);
+    endOfDay.setHours(23, 59, 59, 999);
     const [hours, minutes] = createAppointmentDto.time.split(':').map(Number);
     const appointmentTime = hours * 60 + minutes; // Convertir a minutos
     const endTime = appointmentTime + createAppointmentDto.totalDuration;
@@ -67,8 +71,8 @@ export class AppointmentService {
     const overlapping = await this.appointmentModel.findOne({
       professional: createAppointmentDto.professionalId,
       date: {
-        $gte: new Date(appointmentDate.setHours(0, 0, 0, 0)),
-        $lt: new Date(appointmentDate.setHours(23, 59, 59, 999)),
+        $gte: startOfDay,
+        $lt: endOfDay,
       },
       $expr: {
         $let: {

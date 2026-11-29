@@ -3,44 +3,46 @@ import * as nodemailer from 'nodemailer';
 
 @Injectable()
 export class NotificationsService {
-  private transporter;
+  private transporter: nodemailer.Transporter | null;
 
   constructor() {
-    const emailUser = process.env.EMAIL_USER || 'solo.click.project@gmail.com';
-    const emailPass = process.env.EMAIL_PASSWORD || 'ozwo lway ljnq vikh';
-    
-    console.log('📧 Inicializando servicio de correo con:', emailUser);
-    
-    this.transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: emailUser,
-        pass: emailPass,
-      },
-    });
+    const emailUser = process.env.EMAIL_USER?.trim();
+    const emailPass = process.env.EMAIL_PASSWORD?.trim();
+
+    this.transporter =
+      emailUser && emailPass
+        ? nodemailer.createTransport({
+            service: 'gmail',
+            auth: {
+              user: emailUser,
+              pass: emailPass,
+            },
+          })
+        : null;
   }
 
   async sendEmail(to: string, subject: string, text: string, html?: string) {
+    const emailUser = process.env.EMAIL_USER?.trim();
+    const emailPass = process.env.EMAIL_PASSWORD?.trim();
+
+    if (!this.transporter || !emailUser || !emailPass) {
+      return;
+    }
+
     try {
-      const emailUser = process.env.EMAIL_USER || 'solo.click.project@gmail.com';
-      
       const mailOptions = {
         from: emailUser,
         to,
         subject,
         text,
-        html: html || text, // Si no hay HTML, usa el texto
+        html: html || text,
       };
-      
-      console.log('📤 Enviando correo a:', to);
-      console.log('📤 Asunto:', subject);
-      
+
       const result = await this.transporter.sendMail(mailOptions);
-      
-      console.log('✅ Correo enviado exitosamente:', result.response);
+      console.log('Correo enviado:', result.response);
       return result;
     } catch (error) {
-      console.error('❌ Error al enviar correo:', error);
+      console.error('Error al enviar correo:', error);
       throw error;
     }
   }
@@ -55,13 +57,16 @@ export class NotificationsService {
     await this.sendEmail(email, 'Nueva reserva agendada', message);
   }
 
-  async sendAppointmentConfirmation(to: string, appointmentDetails: {
-    professionalName: string;
-    serviceName: string;
-    date: string;
-    time: string;
-    total: number;
-  }) {
+  async sendAppointmentConfirmation(
+    to: string,
+    appointmentDetails: {
+      professionalName: string;
+      serviceName: string;
+      date: string;
+      time: string;
+      total: number;
+    },
+  ) {
     const htmlContent = `
       <h2>¡Tu reserva ha sido confirmada!</h2>
       <p>Detalles de tu cita:</p>
@@ -74,7 +79,7 @@ export class NotificationsService {
       </ul>
       <p>Gracias por usar SoloClick.</p>
     `;
-    
+
     const textContent = `
       ¡Tu reserva ha sido confirmada!
       Profesional: ${appointmentDetails.professionalName}
@@ -83,7 +88,7 @@ export class NotificationsService {
       Hora: ${appointmentDetails.time}
       Total: $${appointmentDetails.total}
     `;
-    
+
     await this.sendEmail(to, 'Reserva confirmada', textContent, htmlContent);
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../users/users.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import * as jwt from 'jsonwebtoken';
@@ -46,6 +46,6 @@ export class AuthService {
       return { success: true, user: professional, token };
     }
 
-    return { success: false, message: 'Credenciales inválidas' };
+    throw new UnauthorizedException('Credenciales inválidas');
   }
 }

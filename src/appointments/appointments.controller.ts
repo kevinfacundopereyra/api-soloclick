@@ -53,11 +53,6 @@ export class AppointmentsController {
     return this.appointmentService.findByClient(clientId);
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.appointmentService.remove(id);
-  }
-
   @Get('professional/:professionalId')
   findByProfessional(@Param('professionalId') professionalId: string) {
     return this.appointmentService.findByProfessional(professionalId);
@@ -69,5 +64,10 @@ export class AppointmentsController {
     @Body() updateStatusDto: UpdateAppointmentStatusDto,
   ) {
     return this.appointmentService.updateStatus(appointmentId, updateStatusDto.status);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.appointmentService.remove(id);
   }
 }
