@@ -22,7 +22,7 @@ export class User extends Document {
   @Prop({ required: true })
   userType: string;
 
-  @Prop({ type: String, default: '' })
+  @Prop({ default: '' })
   profileImage: string;
 
   @Prop({ type: [String], default: [] })

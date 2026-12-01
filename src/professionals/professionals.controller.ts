@@ -62,7 +62,10 @@ export class ProfessionalsController {
   @Get('profile')
   @UseGuards(JwtAuthGuard)
   async getProfile(@Request() req) {
-    return this.professionalsService.getProfile(req.user.sub);
+    return this.professionalsService.getProfile(
+      req.user.sub,
+      req.user.email,
+    );
   }
 
   @Put('profile')
@@ -74,6 +77,7 @@ export class ProfessionalsController {
     return this.professionalsService.updateProfile(
       req.user.sub,
       updateProfileDto,
+      req.user.email,
     );
   }
 
@@ -86,6 +90,7 @@ export class ProfessionalsController {
     return this.professionalsService.updateProfile(
       req.user.sub,
       updateProfileDto,
+      req.user.email,
     );
   }
 

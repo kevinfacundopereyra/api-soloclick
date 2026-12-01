@@ -11,6 +11,7 @@ describe('ProfessionalsService', () => {
     model = {
       find: jest.fn(),
       findById: jest.fn(),
+      findOne: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
     };
     userModel = {
@@ -45,7 +46,7 @@ describe('ProfessionalsService', () => {
 
   it('should sync the geolocation field from the saved locations when updating profile', async () => {
     const professional = {
-      _id: 'abc123',
+      _id: '507f1f77bcf86cd799439011',
       description: 'desc',
       address: 'Calle 123',
       workingHours: { monday: { open: '09:00', close: '18:00' } },
@@ -53,19 +54,19 @@ describe('ProfessionalsService', () => {
 
     model.findById = jest.fn().mockResolvedValue(professional);
     model.findByIdAndUpdate = jest.fn().mockResolvedValue({
-      _id: 'abc123',
+      _id: '507f1f77bcf86cd799439011',
       locations: [{ latitude: -34.6037, longitude: -58.3816 }],
       location: { type: 'Point', coordinates: [-58.3816, -34.6037] },
     });
 
-    const result = await service.updateProfile('abc123', {
+    const result = await service.updateProfile('507f1f77bcf86cd799439011', {
       locations: [
         { latitude: -34.6037, longitude: -58.3816, address: 'Av. 9 de Julio' },
       ],
     });
 
     expect(model.findByIdAndUpdate).toHaveBeenCalledWith(
-      'abc123',
+      '507f1f77bcf86cd799439011',
       expect.objectContaining({
         $set: expect.objectContaining({
           locations: [
@@ -91,24 +92,26 @@ describe('ProfessionalsService', () => {
   });
 
   it('should update profile image and work gallery', async () => {
-    model.findById = jest.fn().mockResolvedValue({});
+    model.findById = jest.fn().mockResolvedValue({
+      _id: '507f1f77bcf86cd799439011',
+    });
     model.findByIdAndUpdate = jest.fn().mockResolvedValue({
-      _id: 'abc123',
+      _id: '507f1f77bcf86cd799439011',
       email: 'professional@example.com',
       profileImage: 'data:image/jpeg;base64,profile',
       images: ['data:image/jpeg;base64,work'],
     });
     userModel.findByIdAndUpdate.mockReturnValue({
-      exec: jest.fn().mockResolvedValue({ _id: 'abc123' }),
+      exec: jest.fn().mockResolvedValue({ _id: '507f1f77bcf86cd799439011' }),
     });
 
-    await service.updateProfile('abc123', {
+    await service.updateProfile('507f1f77bcf86cd799439011', {
       profileImage: 'data:image/jpeg;base64,profile',
       images: ['data:image/jpeg;base64,work'],
     });
 
     expect(model.findByIdAndUpdate).toHaveBeenCalledWith(
-      'abc123',
+      '507f1f77bcf86cd799439011',
       {
         $set: {
           profileImage: 'data:image/jpeg;base64,profile',
@@ -119,7 +122,7 @@ describe('ProfessionalsService', () => {
       { new: true },
     );
     expect(userModel.findByIdAndUpdate).toHaveBeenCalledWith(
-      'abc123',
+      '507f1f77bcf86cd799439011',
       {
         $set: {
           profileImage: 'data:image/jpeg;base64,profile',
@@ -132,9 +135,21 @@ describe('ProfessionalsService', () => {
   });
 
   it('should sync profile media by email when the user ID differs', async () => {
-    model.findById = jest.fn().mockResolvedValue({});
+    model.findById = jest.fn().mockResolvedValue(null);
+    const professional = {
+      _id: '507f1f77bcf86cd799439013',
+      email: 'professional@example.com',
+      images: [],
+    };
+    model.findOne
+      .mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue(null),
+      })
+      .mockReturnValueOnce({
+        exec: jest.fn().mockResolvedValue(professional),
+      });
     model.findByIdAndUpdate = jest.fn().mockResolvedValue({
-      _id: 'professional-id',
+      _id: professional._id,
       email: 'professional@example.com',
       profileImage: 'data:image/jpeg;base64,profile',
       images: [],
@@ -146,15 +161,69 @@ describe('ProfessionalsService', () => {
       exec: jest.fn().mockResolvedValue({ _id: 'user-id' }),
     });
 
-    await service.updateProfile('professional-id', {
-      profileImage: 'data:image/jpeg;base64,profile',
-    });
+    await service.updateProfile(
+      '507f1f77bcf86cd799439011',
+      { profileImage: 'data:image/jpeg;base64,profile' },
+      'professional@example.com',
+    );
 
+    expect(model.findOne).toHaveBeenNthCalledWith(1, {
+      userId: '507f1f77bcf86cd799439011',
+    });
+    expect(model.findOne).toHaveBeenNthCalledWith(2, {
+      email: 'professional@example.com',
+    });
     expect(userModel.findOneAndUpdate).toHaveBeenCalledWith(
       { email: 'professional@example.com' },
       {
         $set: {
           profileImage: 'data:image/jpeg;base64,profile',
+          images: [],
+        },
+      },
+      { new: true, runValidators: true },
+    );
+  });
+
+  it('should resolve profiles by userId and map avatar to profileImage', async () => {
+    const userId = '507f1f77bcf86cd799439011';
+    const professional = {
+      _id: '507f1f77bcf86cd799439013',
+      userId,
+      email: 'professional@example.com',
+      images: [],
+    };
+    model.findById = jest.fn().mockResolvedValue(null);
+    model.findOne.mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValue(professional),
+    });
+    model.findByIdAndUpdate = jest.fn().mockResolvedValue({
+      ...professional,
+      profileImage: 'data:image/jpeg;base64,avatar',
+    });
+    userModel.findByIdAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ _id: userId }),
+    });
+
+    await service.updateProfile(userId, {
+      avatar: 'data:image/jpeg;base64,avatar',
+    });
+
+    expect(model.findByIdAndUpdate).toHaveBeenCalledWith(
+      professional._id,
+      {
+        $set: {
+          profileImage: 'data:image/jpeg;base64,avatar',
+          profileCompleted: false,
+        },
+      },
+      { new: true },
+    );
+    expect(userModel.findByIdAndUpdate).toHaveBeenCalledWith(
+      userId,
+      {
+        $set: {
+          profileImage: 'data:image/jpeg;base64,avatar',
           images: [],
         },
       },

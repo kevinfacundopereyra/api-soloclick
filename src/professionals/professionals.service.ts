@@ -267,9 +267,9 @@ export class ProfessionalsService implements OnModuleInit {
   }
 
   // Método para obtener el perfil del profesional logueado
-  async getProfile(id: string): Promise<Professional> {
+  async getProfile(id: string, email?: string): Promise<Professional> {
     try {
-      const professional = await this.professionalModel.findById(id);
+      const professional = await this.findProfessionalForProfile(id, email);
       if (!professional) {
         throw new NotFoundException('Professional not found');
       }
@@ -286,19 +286,27 @@ export class ProfessionalsService implements OnModuleInit {
   async updateProfile(
     id: string,
     updateProfileDto: UpdateProfessionalDto,
+    email?: string,
   ): Promise<Professional> {
     try {
       console.log('📝 Iniciando updateProfile con ID:', id);
       console.log('📝 updateProfileDto:', updateProfileDto);
+
+      const professional = await this.findProfessionalForProfile(id, email);
+      if (!professional) {
+        throw new NotFoundException('Professional not found');
+      }
 
       const updateSetData: any = {};
       const updatePushData: any = {};
       const mediaUpdate: { profileImage?: string; images?: string[] } = {};
 
       // Actualizar campos directos del perfil
-      if (updateProfileDto.profileImage !== undefined) {
-        updateSetData.profileImage = updateProfileDto.profileImage;
-        mediaUpdate.profileImage = updateProfileDto.profileImage;
+      const profileImage =
+        updateProfileDto.profileImage ?? updateProfileDto.avatar;
+      if (profileImage !== undefined) {
+        updateSetData.profileImage = profileImage;
+        mediaUpdate.profileImage = profileImage;
       }
       if (updateProfileDto.description !== undefined) {
         updateSetData.description = updateProfileDto.description;
@@ -309,7 +317,7 @@ export class ProfessionalsService implements OnModuleInit {
       if (updateProfileDto.workingHours) {
         updateSetData.workingHours = updateProfileDto.workingHours;
       }
-      if (updateProfileDto.images) {
+      if (updateProfileDto.images !== undefined) {
         updateSetData.images = updateProfileDto.images;
         mediaUpdate.images = updateProfileDto.images;
       }
@@ -346,15 +354,12 @@ export class ProfessionalsService implements OnModuleInit {
       }
 
       // Verificar si el perfil está completo
-      const professional = await this.professionalModel.findById(id);
-      if (professional) {
-        const isComplete = !!(
-          (updateProfileDto.description || professional.description) &&
-          (updateProfileDto.address || professional.address) &&
-          (updateProfileDto.workingHours || professional.workingHours)
-        );
-        updateSetData.profileCompleted = isComplete;
-      }
+      const isComplete = !!(
+        (updateProfileDto.description || professional.description) &&
+        (updateProfileDto.address || professional.address) &&
+        (updateProfileDto.workingHours || professional.workingHours)
+      );
+      updateSetData.profileCompleted = isComplete;
 
       // Construir la query de actualización
       const updateQuery: any = { $set: updateSetData };
@@ -368,7 +373,7 @@ export class ProfessionalsService implements OnModuleInit {
       );
 
       const updated = await this.professionalModel.findByIdAndUpdate(
-        id,
+        professional._id,
         updateQuery,
         { new: true },
       );
@@ -385,14 +390,24 @@ export class ProfessionalsService implements OnModuleInit {
             images: updated.images ?? [],
           },
         };
-        const userById = await this.userModel
-          .findByIdAndUpdate(updated._id, userUpdate, {
-            new: true,
-            runValidators: true,
-          })
-          .exec();
+        const userIds = updated.userId
+          ? [updated.userId, updated._id]
+          : [updated._id];
+        let userSynced = false;
+        for (const userId of userIds) {
+          const user = await this.userModel
+            .findByIdAndUpdate(userId, userUpdate, {
+              new: true,
+              runValidators: true,
+            })
+            .exec();
+          if (user) {
+            userSynced = true;
+            break;
+          }
+        }
 
-        if (!userById && updated.email) {
+        if (!userSynced && updated.email) {
           await this.userModel
             .findOneAndUpdate(
               { email: updated.email },
@@ -415,6 +430,31 @@ export class ProfessionalsService implements OnModuleInit {
           (error instanceof Error ? error.message : String(error)),
       );
     }
+  }
+
+  private async findProfessionalForProfile(
+    id: string,
+    email?: string,
+  ): Promise<Professional | null> {
+    if (Types.ObjectId.isValid(id)) {
+      const professionalById = await this.professionalModel.findById(id);
+      if (professionalById) {
+        return professionalById;
+      }
+
+      const professionalByUserId = await this.professionalModel
+        .findOne({ userId: id })
+        .exec();
+      if (professionalByUserId) {
+        return professionalByUserId;
+      }
+    }
+
+    if (email) {
+      return this.professionalModel.findOne({ email }).exec();
+    }
+
+    return null;
   }
 
   // Método para subir imágenes al perfil

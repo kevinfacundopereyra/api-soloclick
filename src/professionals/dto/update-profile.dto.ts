@@ -29,6 +29,10 @@ export class UpdateProfileDto {
 
   @IsOptional()
   @IsString()
+  avatar?: string;
+
+  @IsOptional()
+  @IsString()
   description?: string;
 
   @IsOptional()

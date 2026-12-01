@@ -29,7 +29,7 @@ export const ProfessionalSchema = SchemaFactory.createForClass(Professional);
  */
 
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Document } from 'mongoose';
+import { Document, Types } from 'mongoose';
 
 // El sub-esquema de Location sigue igual
 @Schema({ _id: false })
@@ -57,6 +57,9 @@ export class Professional extends Document {
   @Prop({ required: true, unique: true })
   email: string;
 
+  @Prop({ type: Types.ObjectId, ref: 'User' })
+  userId?: Types.ObjectId;
+
   @Prop({ required: true })
   password: string;
 
@@ -69,7 +72,7 @@ export class Professional extends Document {
   @Prop({ required: true })
   specialty: string;
 
-  @Prop({ type: String, default: '' })
+  @Prop({ default: '' })
   profileImage: string;
 
   @Prop({ type: Number, default: null })
