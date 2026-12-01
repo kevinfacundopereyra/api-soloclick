@@ -77,6 +77,18 @@ export class ProfessionalsController {
     );
   }
 
+  @Patch('profile')
+  @UseGuards(JwtAuthGuard)
+  async patchProfile(
+    @Request() req,
+    @Body() updateProfileDto: UpdateProfileDto,
+  ) {
+    return this.professionalsService.updateProfile(
+      req.user.sub,
+      updateProfileDto,
+    );
+  }
+
   @Patch(':id')
   updateById(
     @Param('id') id: string,

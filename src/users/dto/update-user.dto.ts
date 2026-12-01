@@ -1,4 +1,19 @@
-import { IsArray, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsArray, IsOptional, IsString, ValidateNested } from 'class-validator';
+
+export class UserPaymentMethodDto {
+  @IsString()
+  cardNumber: string;
+
+  @IsString()
+  cardholderName: string;
+
+  @IsString()
+  expiryDate: string;
+
+  @IsString()
+  cvv: string;
+}
 
 export class UpdateUserDto {
   @IsOptional()
@@ -9,4 +24,10 @@ export class UpdateUserDto {
   @IsArray()
   @IsString({ each: true })
   images?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => UserPaymentMethodDto)
+  paymentMethods?: UserPaymentMethodDto[];
 }

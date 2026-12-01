@@ -114,6 +114,10 @@ export class UsersService {
     return updatedUser;
   }
 
+  async updateProfile(id: string, updateUserDto: UpdateUserDto): Promise<User> {
+    return this.update(id, updateUserDto);
+  }
+
   async findByEmail(email: string): Promise<User | null> {
     try {
       return await this.userModel.findOne({ email }).exec();

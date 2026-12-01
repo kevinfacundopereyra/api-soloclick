@@ -61,20 +61,21 @@ export class UsersController {
     return this.usersService.create(createUserDto);
   }
 
+  @Put('profile')
+  @UseGuards(JwtAuthGuard)
+  updateProfile(@Request() req, @Body() updateUserDto: UpdateUserDto) {
+    return this.usersService.updateProfile(req.user.sub, updateUserDto);
+  }
+
+  @Patch('profile')
+  @UseGuards(JwtAuthGuard)
+  patchProfile(@Request() req, @Body() updateUserDto: UpdateUserDto) {
+    return this.usersService.updateProfile(req.user.sub, updateUserDto);
+  }
+
   @Patch(':id')
   update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
     return this.usersService.update(id, updateUserDto);
   }
 
-  @Put('profile')
-  @UseGuards(JwtAuthGuard)
-  async updateProfile(
-    @Request() req,
-    @Body() updateData: { paymentMethods?: Array<{ cardNumber: string; cardholderName: string; expiryDate: string; cvv: string }> },
-  ) {
-    return this.usersService.updateUserPaymentMethods(
-      req.user.sub,
-      updateData.paymentMethods || [],
-    );
-  }
 }

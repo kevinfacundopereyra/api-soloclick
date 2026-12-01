@@ -22,7 +22,7 @@ export class PaymentMethodDto {
   cvv: string;
 }
 
-export class UpdateProfessionalDto {
+export class UpdateProfileDto {
   @IsOptional()
   @IsString()
   profileImage?: string;
@@ -70,4 +70,4 @@ export class UpdateProfessionalDto {
   paymentMethods?: PaymentMethodDto[];
 }
 
-export class UpdateProfileDto extends UpdateProfessionalDto {}
+export class UpdateProfessionalDto extends UpdateProfileDto {}

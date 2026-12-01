@@ -41,7 +41,7 @@ describe('UsersService', () => {
     });
 
     await expect(
-      service.update('user-id', {
+      service.updateProfile('user-id', {
         profileImage: updatedUser.profileImage,
         images: updatedUser.images,
       }),
