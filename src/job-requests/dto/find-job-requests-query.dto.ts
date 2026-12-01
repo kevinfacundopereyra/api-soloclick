@@ -7,6 +7,10 @@ import {
 export class FindJobRequestsQueryDto {
   @IsOptional()
   @IsString()
+  specialty?: string;
+
+  @IsOptional()
+  @IsString()
   category?: string;
 
   @IsOptional()

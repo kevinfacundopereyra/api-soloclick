@@ -18,6 +18,44 @@ import { UpdateJobRequestStatusDto } from './dto/update-job-request-status.dto';
 import { User } from '../users/schemas/user.schema';
 import { Professional } from '../professionals/schemas/professional.schema';
 
+const ACCENTED_CHARACTERS: Record<string, string> = {
+  a: 'aáàâäãåāăą',
+  c: 'cçćĉč',
+  d: 'dďđ',
+  e: 'eéèêëēĕėęě',
+  g: 'gĝğġģ',
+  h: 'hĥħ',
+  i: 'iíìîïĩīĭįı',
+  j: 'jĵ',
+  k: 'kķ',
+  l: 'lĺļľŀł',
+  n: 'nñńņň',
+  o: 'oóòôöõøōŏő',
+  r: 'rŕŗř',
+  s: 'sśŝşš',
+  t: 'tţťŧ',
+  u: 'uúùûüũūŭůűų',
+  w: 'wŵ',
+  y: 'yýÿŷ',
+  z: 'zźżž',
+};
+
+function createAccentInsensitiveRegex(value: string): RegExp {
+  const pattern = value
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split('')
+    .map((character) => {
+      const variants = ACCENTED_CHARACTERS[character.toLowerCase()];
+      if (variants) return `[${variants}]`;
+      return character.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    })
+    .join('');
+
+  return new RegExp(`^${pattern}$`, 'i');
+}
+
 @Injectable()
 export class JobRequestsService {
   constructor(
@@ -47,7 +85,8 @@ export class JobRequestsService {
 
   async findAll(query: FindJobRequestsQueryDto): Promise<JobRequest[]> {
     const filter: FilterQuery<JobRequest> = {};
-    if (query.category) filter.category = query.category;
+    const specialty = query.specialty ?? query.category;
+    if (specialty) filter.category = createAccentInsensitiveRegex(specialty);
     if (query.status) filter.status = query.status;
     if (query.urgency) filter.urgency = query.urgency;
 
@@ -79,6 +118,24 @@ export class JobRequestsService {
       .exec();
     if (!professional) {
       throw new NotFoundException('Professional not found');
+    }
+
+    const request = await this.jobRequestModel
+      .findById(requestId)
+      .select('category')
+      .exec();
+    if (!request) {
+      throw new NotFoundException('Job request not found');
+    }
+    if (
+      professional.specialty &&
+      createAccentInsensitiveRegex(request.category).test(
+        professional.specialty.trim(),
+      ) === false
+    ) {
+      throw new BadRequestException(
+        'Solo podés enviar presupuestos a solicitudes de tu misma especialidad',
+      );
     }
 
     const updated = await this.jobRequestModel
