@@ -25,6 +25,9 @@ export class User extends Document {
   @Prop({ default: '' })
   profileImage: string;
 
+  @Prop({ default: '' })
+  avatarUrl: string;
+
   @Prop({ type: [String], default: [] })
   images: string[];
 

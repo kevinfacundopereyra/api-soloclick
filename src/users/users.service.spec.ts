@@ -34,22 +34,33 @@ describe('UsersService', () => {
   it('updates profile image and gallery fields', async () => {
     const updatedUser = {
       profileImage: 'data:image/jpeg;base64,profile',
+      avatarUrl: 'data:image/jpeg;base64,profile',
       images: ['data:image/jpeg;base64,work'],
     };
-    userModel.findByIdAndUpdate.mockReturnValue({
+    const query = {
+      select: jest.fn().mockReturnThis(),
       exec: jest.fn().mockResolvedValue(updatedUser),
+    };
+    userModel.findByIdAndUpdate.mockReturnValue(query);
+
+    const result = await service.updateProfile('user-id', {
+      profileImage: updatedUser.profileImage,
+      images: updatedUser.images,
     });
 
-    await expect(
-      service.updateProfile('user-id', {
-        profileImage: updatedUser.profileImage,
-        images: updatedUser.images,
-      }),
-    ).resolves.toEqual(updatedUser);
+    expect(result).toEqual(updatedUser);
+    expect(result).not.toHaveProperty('password');
+    expect(query.select).toHaveBeenCalledWith('-password');
 
     expect(userModel.findByIdAndUpdate).toHaveBeenCalledWith(
       'user-id',
-      { $set: updatedUser },
+      {
+        $set: {
+          profileImage: updatedUser.profileImage,
+          avatarUrl: updatedUser.profileImage,
+          images: updatedUser.images,
+        },
+      },
       { new: true, runValidators: true },
     );
   });

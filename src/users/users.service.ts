@@ -99,12 +99,20 @@ export class UsersService {
   }
 
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
+    const profileImage = updateUserDto.profileImage ?? updateUserDto.avatarUrl;
+    const updateData = {
+      ...updateUserDto,
+      ...(profileImage !== undefined
+        ? { profileImage, avatarUrl: profileImage }
+        : {}),
+    };
     const updatedUser = await this.userModel
       .findByIdAndUpdate(
         id,
-        { $set: updateUserDto },
+        { $set: updateData },
         { new: true, runValidators: true },
       )
+      .select('-password')
       .exec();
 
     if (!updatedUser) {

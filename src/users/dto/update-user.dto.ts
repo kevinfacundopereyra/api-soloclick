@@ -21,6 +21,10 @@ export class UpdateUserDto {
   profileImage?: string;
 
   @IsOptional()
+  @IsString()
+  avatarUrl?: string;
+
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
   images?: string[];
