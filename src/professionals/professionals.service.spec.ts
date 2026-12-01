@@ -5,6 +5,7 @@ import { ProfessionalsService } from './professionals.service';
 describe('ProfessionalsService', () => {
   let service: ProfessionalsService;
   let model: any;
+  let userModel: any;
 
   beforeEach(() => {
     model = {
@@ -12,8 +13,12 @@ describe('ProfessionalsService', () => {
       findById: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }),
     };
+    userModel = {
+      findByIdAndUpdate: jest.fn(),
+      findOneAndUpdate: jest.fn(),
+    };
 
-    service = new ProfessionalsService(model, {} as any);
+    service = new ProfessionalsService(model, userModel, {} as any);
   });
 
   it('should be defined', () => {
@@ -88,8 +93,13 @@ describe('ProfessionalsService', () => {
   it('should update profile image and work gallery', async () => {
     model.findById = jest.fn().mockResolvedValue({});
     model.findByIdAndUpdate = jest.fn().mockResolvedValue({
+      _id: 'abc123',
+      email: 'professional@example.com',
       profileImage: 'data:image/jpeg;base64,profile',
       images: ['data:image/jpeg;base64,work'],
+    });
+    userModel.findByIdAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ _id: 'abc123' }),
     });
 
     await service.updateProfile('abc123', {
@@ -107,6 +117,48 @@ describe('ProfessionalsService', () => {
         },
       },
       { new: true },
+    );
+    expect(userModel.findByIdAndUpdate).toHaveBeenCalledWith(
+      'abc123',
+      {
+        $set: {
+          profileImage: 'data:image/jpeg;base64,profile',
+          images: ['data:image/jpeg;base64,work'],
+        },
+      },
+      { new: true, runValidators: true },
+    );
+    expect(userModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('should sync profile media by email when the user ID differs', async () => {
+    model.findById = jest.fn().mockResolvedValue({});
+    model.findByIdAndUpdate = jest.fn().mockResolvedValue({
+      _id: 'professional-id',
+      email: 'professional@example.com',
+      profileImage: 'data:image/jpeg;base64,profile',
+      images: [],
+    });
+    userModel.findByIdAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
+    userModel.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ _id: 'user-id' }),
+    });
+
+    await service.updateProfile('professional-id', {
+      profileImage: 'data:image/jpeg;base64,profile',
+    });
+
+    expect(userModel.findOneAndUpdate).toHaveBeenCalledWith(
+      { email: 'professional@example.com' },
+      {
+        $set: {
+          profileImage: 'data:image/jpeg;base64,profile',
+          images: [],
+        },
+      },
+      { new: true, runValidators: true },
     );
   });
 });

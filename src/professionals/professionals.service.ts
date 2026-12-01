@@ -36,6 +36,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Professional } from './schemas/professional.schema';
+import { User } from '../users/schemas/user.schema';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
 import { UpdateProfessionalDto } from './dto/update-profile.dto';
 import { ServicesService } from '../services/services.service';
@@ -69,6 +70,8 @@ export class ProfessionalsService implements OnModuleInit {
   constructor(
     @InjectModel('Professional')
     private readonly professionalModel: Model<Professional>,
+    @InjectModel(User.name)
+    private readonly userModel: Model<User>,
     private readonly servicesService: ServicesService,
   ) {}
 
@@ -290,10 +293,12 @@ export class ProfessionalsService implements OnModuleInit {
 
       const updateSetData: any = {};
       const updatePushData: any = {};
+      const mediaUpdate: { profileImage?: string; images?: string[] } = {};
 
       // Actualizar campos directos del perfil
       if (updateProfileDto.profileImage !== undefined) {
         updateSetData.profileImage = updateProfileDto.profileImage;
+        mediaUpdate.profileImage = updateProfileDto.profileImage;
       }
       if (updateProfileDto.description !== undefined) {
         updateSetData.description = updateProfileDto.description;
@@ -306,6 +311,7 @@ export class ProfessionalsService implements OnModuleInit {
       }
       if (updateProfileDto.images) {
         updateSetData.images = updateProfileDto.images;
+        mediaUpdate.images = updateProfileDto.images;
       }
       if (updateProfileDto.location) {
         updateSetData.location = updateProfileDto.location;
@@ -370,6 +376,31 @@ export class ProfessionalsService implements OnModuleInit {
       if (!updated) {
         console.error('❌ Professional no encontrado con ID:', id);
         throw new NotFoundException('Professional not found');
+      }
+
+      if (Object.keys(mediaUpdate).length > 0) {
+        const userUpdate = {
+          $set: {
+            profileImage: updated.profileImage ?? '',
+            images: updated.images ?? [],
+          },
+        };
+        const userById = await this.userModel
+          .findByIdAndUpdate(updated._id, userUpdate, {
+            new: true,
+            runValidators: true,
+          })
+          .exec();
+
+        if (!userById && updated.email) {
+          await this.userModel
+            .findOneAndUpdate(
+              { email: updated.email },
+              userUpdate,
+              { new: true, runValidators: true },
+            )
+            .exec();
+        }
       }
 
       console.log('✅ Professional actualizado:', updated._id);

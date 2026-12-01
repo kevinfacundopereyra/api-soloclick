@@ -6,12 +6,14 @@ import {
   Professional,
   ProfessionalSchema,
 } from './schemas/professional.schema';
+import { User, UserSchema } from '../users/schemas/user.schema';
 import { ServicesModule } from '../services/services.module';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: Professional.name, schema: ProfessionalSchema },
+      { name: User.name, schema: UserSchema },
     ]),
     ServicesModule,
   ],

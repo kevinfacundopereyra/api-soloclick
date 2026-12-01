@@ -69,6 +69,9 @@ export class Professional extends Document {
   @Prop({ required: true })
   specialty: string;
 
+  @Prop({ type: String, default: '' })
+  profileImage: string;
+
   @Prop({ type: Number, default: null })
   rating?: number;
 
