@@ -1,9 +1,21 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
 
+function isAddressInUseError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'EADDRINUSE'
+  );
+}
+
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  app.use(json({ limit: '10mb' }));
+  app.use(urlencoded({ extended: true, limit: '10mb' }));
   app.enableCors();
   app.useGlobalPipes(
     new ValidationPipe({
@@ -22,8 +34,8 @@ async function bootstrap() {
       await app.listen(port);
       console.log(`Server running on http://localhost:${port}`);
       return;
-    } catch (error: any) {
-      if (error?.code !== 'EADDRINUSE') {
+    } catch (error) {
+      if (!isAddressInUseError(error)) {
         throw error;
       }
 
@@ -33,4 +45,4 @@ async function bootstrap() {
   }
 }
 
-bootstrap();
+void bootstrap();

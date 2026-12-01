@@ -4,7 +4,6 @@ import {
   IsObject,
   IsArray,
   ValidateNested,
-  IsBoolean,
 } from 'class-validator';
 import { GeoJsonPointDto, LocationDto } from './create-professional.dto';
 import { Type } from 'class-transformer';
@@ -23,7 +22,11 @@ export class PaymentMethodDto {
   cvv: string;
 }
 
-export class UpdateProfileDto {
+export class UpdateProfessionalDto {
+  @IsOptional()
+  @IsString()
+  profileImage?: string;
+
   @IsOptional()
   @IsString()
   description?: string;
@@ -66,3 +69,5 @@ export class UpdateProfileDto {
   @Type(() => PaymentMethodDto)
   paymentMethods?: PaymentMethodDto[];
 }
+
+export class UpdateProfileDto extends UpdateProfessionalDto {}

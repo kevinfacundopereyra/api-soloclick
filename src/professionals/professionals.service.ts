@@ -37,7 +37,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Professional } from './schemas/professional.schema';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
-import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UpdateProfessionalDto } from './dto/update-profile.dto';
 import { ServicesService } from '../services/services.service';
 import { CreateServiceDto } from '../services/dto/create-service.dto';
 import * as jwt from 'jsonwebtoken';
@@ -282,7 +282,7 @@ export class ProfessionalsService implements OnModuleInit {
   // Método para actualizar el perfil del profesional
   async updateProfile(
     id: string,
-    updateProfileDto: UpdateProfileDto,
+    updateProfileDto: UpdateProfessionalDto,
   ): Promise<Professional> {
     try {
       console.log('📝 Iniciando updateProfile con ID:', id);
@@ -292,6 +292,9 @@ export class ProfessionalsService implements OnModuleInit {
       const updatePushData: any = {};
 
       // Actualizar campos directos del perfil
+      if (updateProfileDto.profileImage !== undefined) {
+        updateSetData.profileImage = updateProfileDto.profileImage;
+      }
       if (updateProfileDto.description !== undefined) {
         updateSetData.description = updateProfileDto.description;
       }

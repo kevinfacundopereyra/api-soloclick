@@ -84,4 +84,29 @@ describe('ProfessionalsService', () => {
       coordinates: [-58.3816, -34.6037],
     });
   });
+
+  it('should update profile image and work gallery', async () => {
+    model.findById = jest.fn().mockResolvedValue({});
+    model.findByIdAndUpdate = jest.fn().mockResolvedValue({
+      profileImage: 'data:image/jpeg;base64,profile',
+      images: ['data:image/jpeg;base64,work'],
+    });
+
+    await service.updateProfile('abc123', {
+      profileImage: 'data:image/jpeg;base64,profile',
+      images: ['data:image/jpeg;base64,work'],
+    });
+
+    expect(model.findByIdAndUpdate).toHaveBeenCalledWith(
+      'abc123',
+      {
+        $set: {
+          profileImage: 'data:image/jpeg;base64,profile',
+          images: ['data:image/jpeg;base64,work'],
+          profileCompleted: false,
+        },
+      },
+      { new: true },
+    );
+  });
 });

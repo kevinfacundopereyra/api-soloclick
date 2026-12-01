@@ -18,6 +18,9 @@ export class Professional extends Document {
   @Prop({ required: true })
   specialty: string;
 
+  @Prop({ type: String, default: '' })
+  profileImage: string;
+
   @Prop()
   rating: number;
 }
@@ -153,7 +156,7 @@ export class Professional extends Document {
     sunday: { open: string; close: string };
   };
 
-  @Prop([String])
+  @Prop({ type: [String], default: [] })
   images: string[];
 
   @Prop({ default: false })

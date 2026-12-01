@@ -22,7 +22,10 @@ import {
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ProfessionalsService } from './professionals.service';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
-import { UpdateProfileDto } from './dto/update-profile.dto';
+import {
+  UpdateProfileDto,
+  UpdateProfessionalDto,
+} from './dto/update-profile.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import * as jwt from 'jsonwebtoken';
 
@@ -72,6 +75,14 @@ export class ProfessionalsController {
       req.user.sub,
       updateProfileDto,
     );
+  }
+
+  @Patch(':id')
+  updateById(
+    @Param('id') id: string,
+    @Body() updateProfessionalDto: UpdateProfessionalDto,
+  ) {
+    return this.professionalsService.updateProfile(id, updateProfessionalDto);
   }
 
   @Post('upload-images')
