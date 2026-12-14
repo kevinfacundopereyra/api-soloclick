@@ -108,6 +108,12 @@ export class JobRequest extends Document {
 
   @Prop({ type: Types.ObjectId })
   acceptedProposal?: Types.ObjectId;
+
+  @Prop({
+    type: Date,
+    default: () => new Date(Date.now() + 24 * 60 * 60 * 1000),
+  })
+  expiresAt?: Date;
 }
 
 export const JobRequestSchema = SchemaFactory.createForClass(JobRequest);

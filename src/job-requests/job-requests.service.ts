@@ -84,6 +84,8 @@ export class JobRequestsService {
   }
 
   async findAll(query: FindJobRequestsQueryDto): Promise<JobRequest[]> {
+    await this.cleanExpiredRequests();
+
     const filter: FilterQuery<JobRequest> = {};
     const specialty = query.specialty ?? query.category;
     if (specialty) filter.category = createAccentInsensitiveRegex(specialty);
@@ -99,6 +101,8 @@ export class JobRequestsService {
   }
 
   async findByClient(clientId: string): Promise<JobRequest[]> {
+    await this.cleanExpiredRequests();
+
     if (!Types.ObjectId.isValid(clientId)) {
       throw new BadRequestException('Invalid client ID');
     }
@@ -108,6 +112,27 @@ export class JobRequestsService {
       .sort({ createdAt: -1 })
       .populate('proposals.professionalId', 'name specialty')
       .exec();
+  }
+
+  async cleanExpiredRequests(): Promise<void> {
+    await this.jobRequestModel
+      .deleteMany({
+        status: JobRequestStatus.ABIERTA,
+        createdAt: {
+          $lt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+        },
+      })
+      .exec();
+  }
+
+  async remove(id: string): Promise<{ deleted: true; id: string }> {
+    this.validateObjectId(id, 'job request');
+    const deleted = await this.jobRequestModel.findByIdAndDelete(id).exec();
+    if (!deleted) {
+      throw new NotFoundException('Job request not found');
+    }
+
+    return { deleted: true, id };
   }
 
   async addProposal(id: string, dto: CreateProposalDto): Promise<JobRequest> {

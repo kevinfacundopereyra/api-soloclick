@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -51,5 +52,10 @@ export class JobRequestsController {
     @Body() dto: UpdateJobRequestStatusDto,
   ) {
     return this.jobRequestsService.updateStatus(id, dto.status);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.jobRequestsService.remove(id);
   }
 }
