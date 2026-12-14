@@ -5,6 +5,7 @@ import { AppointmentService } from './appointments.service';
 import { AppointmentsController } from './appointments.controller';
 import { Professional, ProfessionalSchema } from '../professionals/schemas/professional.schema';
 import { User, UserSchema } from '../users/schemas/user.schema';
+import { Service, ServiceSchema } from '../services/schemas/service.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
@@ -14,6 +15,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
       { name: Appointment.name, schema: AppointmentSchema },
       { name: Professional.name, schema: ProfessionalSchema },
       { name: User.name, schema: UserSchema },
+      { name: Service.name, schema: ServiceSchema },
     ]),
   ],
   providers: [AppointmentService],

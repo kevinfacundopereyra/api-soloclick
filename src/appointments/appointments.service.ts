@@ -4,12 +4,12 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Appointment } from './schemas/appointment.schema';
 import { Professional } from '../professionals/schemas/professional.schema';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { NotificationsService } from '../notifications/notifications.service';
-import { User } from '../users/schemas/user.schema'; // Si tienes modelo de usuario
+import { User } from '../users/schemas/user.schema';
 
 @Injectable()
 export class AppointmentService {
@@ -23,21 +23,29 @@ export class AppointmentService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
-  async findAll(): Promise<Appointment[]> {
+  async findAll(professionalId?: string): Promise<Appointment[]> {
+    if (professionalId) {
+      return this.findByProfessional(professionalId);
+    }
+
     return this.appointmentModel
       .find()
       .populate('professional', 'name specialty city') // ✅ Datos del profesional
-      .populate('services', 'name price duration') // ✅ Datos de los servicios
+      .populate('user', 'name email phone')
+      .populate('clientId', 'name email phone')
+      .populate('services', 'name title price duration')
       .exec();
   }
 
   async findByClient(clientId: string): Promise<Appointment[]> {
     return this.appointmentModel
       .find({
-        user: clientId, // ✅ Buscar por 'user' (que es donde se guarda)
+        $or: [{ user: clientId }, { clientId }],
       })
       .populate('professional', 'name specialty city')
-      .populate('services', 'name price duration')
+      .populate('user', 'name email phone')
+      .populate('clientId', 'name email phone')
+      .populate('services', 'name title price duration')
       .exec();
   }
 
@@ -57,6 +65,14 @@ export class AppointmentService {
     }
     
     console.log('✅ [AppointmentService.create] Profesional encontrado:', professional.name, 'Email:', professional.email);
+
+    const clientId =
+      createAppointmentDto.user ??
+      createAppointmentDto.clientId ??
+      createAppointmentDto.userId;
+    const client = clientId
+      ? await this.userModel.findById(clientId).exec()
+      : null;
 
     // Verificar si hay superposición de citas en la misma fecha
     const appointmentDate = new Date(createAppointmentDto.date);
@@ -130,7 +146,9 @@ export class AppointmentService {
     }
 
     const appointment = new this.appointmentModel({
-      user: createAppointmentDto.user,
+      user: clientId,
+      clientId,
+      clientName: createAppointmentDto.clientName ?? client?.name,
       professional: createAppointmentDto.professionalId,
       services: createAppointmentDto.services,
       date: new Date(createAppointmentDto.date), // Solo la fecha
@@ -218,10 +236,26 @@ export class AppointmentService {
   }
 
   async findByProfessional(professionalId: string): Promise<Appointment[]> {
+    const professionalMatches: Record<string, unknown>[] = [
+      { professional: professionalId },
+      {
+        $expr: {
+          $eq: [{ $toString: '$professional' }, professionalId],
+        },
+      },
+    ];
+    if (Types.ObjectId.isValid(professionalId)) {
+      professionalMatches.push({
+        professional: new Types.ObjectId(professionalId),
+      });
+    }
+
     return this.appointmentModel
-      .find({ professional: professionalId })
+      .find({ $or: professionalMatches })
       .populate('professional', 'name specialty city')
-      .populate('services', 'name price duration')
+      .populate('user', 'name email phone')
+      .populate('clientId', 'name email phone')
+      .populate('services', 'name title price duration')
       .exec();
   }
 

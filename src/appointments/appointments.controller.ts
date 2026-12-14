@@ -1,4 +1,15 @@
-import { Controller, Post, Body, Get, Delete, Param, Patch, UseGuards, Request } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Get,
+  Delete,
+  Param,
+  Patch,
+  UseGuards,
+  Request,
+  Query,
+} from '@nestjs/common';
 import { AppointmentService } from './appointments.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateAppointmentStatusDto } from './dto/update-appointment-status.dto';
@@ -25,8 +36,8 @@ export class AppointmentsController {
 
   // ✅ RUTAS PARAMETRIZADAS DESPUÉS
   @Get()
-  findAll() {
-    return this.appointmentService.findAll();
+  findAll(@Query('professionalId') professionalId?: string) {
+    return this.appointmentService.findAll(professionalId);
   }
 
   @Post()

@@ -9,12 +9,15 @@ export class Appointment extends Document {
   user?: string; // Opcional porque puede ser un invitado
 
   @Prop({ type: Types.ObjectId, ref: 'User', required: false })
-  clientId: string;
+  clientId?: string;
+
+  @Prop()
+  clientName?: string;
 
   @Prop({ type: Types.ObjectId, ref: 'Professional', required: true })
   professional: string;
 
-  @Prop([String]) // Array de servicios
+  @Prop([{ type: String, ref: 'Service' }])
   services: string[];
 
   @Prop({ required: true })

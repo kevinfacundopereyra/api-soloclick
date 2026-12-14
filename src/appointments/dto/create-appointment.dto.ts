@@ -21,6 +21,10 @@ export class CreateAppointmentDto {
 
   @IsOptional()
   @IsString()
+  clientName?: string;
+
+  @IsOptional()
+  @IsString()
   userId?: string; // ✅ Campo interno del backend
 
   @IsArray()
